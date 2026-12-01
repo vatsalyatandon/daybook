@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daybook</title>
+<style>
+:root{--bg:#EDF0F3;--surface:#FFFFFF;--ink:#172031;--ink2:#3A4558;--muted:#5B6576;--line:#DCE1E7;--line2:#E8EBEF;
+--accent:#2E49C9;--accent-ink:#2238A8;--accent-soft:#E6EBFB;--warn:#A4462E;
+--h0:#E1E5EA;--h1:#CBD4F3;--h2:#98A9EA;--h3:#5D76D9;--h4:#2E49C9;
+--serif:ui-serif,"New York","Iowan Old Style",Georgia,serif;
+--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg)}
+body{font-family:var(--sans);color:var(--ink);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+:where(button){font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;margin:0}
+:where(input){font:inherit;color:inherit;margin:0}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+input:focus-visible{outline:none}
+.db{display:grid;grid-template-columns:236px 1fr;height:100vh;overflow:hidden}
+
+/* sidebar */
+.side{border-right:1px solid var(--line);padding:22px 18px 18px;display:flex;flex-direction:column;gap:26px;overflow:auto;user-select:none;-webkit-user-select:none}
+.mark{font-family:var(--serif);font-size:26px;letter-spacing:-.01em;padding:0 10px;line-height:1}
+.mark small{display:block;font-family:var(--sans);font-size:12px;color:var(--muted);margin-top:7px;letter-spacing:0}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink2);font-weight:500;font-size:14px;text-align:left}
+.nav button:hover{background:#E3E7EC}
+.nav button[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.nav kbd{margin-left:auto;font-family:var(--sans);font-size:11.5px;color:#8A93A0}
+.streak{padding:14px 10px 0;border-top:1px solid var(--line)}
+.streak b{font-family:var(--serif);font-weight:400;font-size:36px;line-height:1;display:block}
+.streak span{font-size:13px;color:var(--muted)}
+.foot{margin-top:auto;display:flex;flex-direction:column;gap:1px;font-size:13px}
+.foot button{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;color:var(--muted);text-align:left}
+.foot button:hover{background:#E3E7EC;color:var(--ink)}
+.foot .danger{color:var(--warn)}
+.status{font-size:12px;color:var(--muted);padding:8px 10px 0;min-height:26px}
+.status.bad{color:var(--warn)}
+
+/* main */
+.main{overflow:auto;padding:40px 56px 80px}
+.wrap{max-width:980px}
+.today{display:grid;grid-template-columns:160px 1fr;gap:44px;align-items:start}
+.datecol{position:sticky;top:0}
+.bignum{font-family:var(--serif);font-size:120px;line-height:.82;letter-spacing:-.04em;font-weight:400}
+.wd{font-size:17px;font-weight:600;margin-top:16px}
+.my{color:var(--muted);font-size:14px}
+.prog{margin-top:22px;font-size:13px;color:var(--muted)}
+.bar{height:3px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .35s ease}
+
+.entry{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px 6px 4px 18px;box-shadow:0 1px 0 rgba(23,32,49,.04)}
+.entry:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.entry input{flex:1;border:0;outline:0;font-size:16px;padding:14px 0;background:transparent;min-width:0}
+.entry input::placeholder{color:#8A93A0}
+.kbd{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);padding:8px 10px;border-radius:8px}
+.kbd:hover{background:var(--accent-soft);color:var(--accent-ink)}
+
+.carry{margin-top:16px;border:1px dashed #B0BACA;border-radius:12px;padding:14px 16px}
+.carry-h{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13.5px;color:var(--ink2)}
+.carry-h div{display:flex;gap:4px;flex:none}
+.lnk{font-size:13px;font-weight:600;color:var(--accent);padding:4px 8px;border-radius:6px}
+.lnk:hover{background:var(--accent-soft)}
+.lnk.mute{color:var(--muted);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font-size:13px;padding:5px 11px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip:hover{border-color:var(--accent);color:var(--accent-ink)}
+
+.list{margin-top:26px}
+.sec{font-size:13px;color:var(--muted);font-weight:600;margin:26px 0 4px;display:flex;justify-content:space-between}
+.item{display:flex;align-items:flex-start;gap:14px;padding:11px 4px;border-bottom:1px solid var(--line2)}
+.item:hover .acts,.item:focus-within .acts{opacity:1}
+.cb{width:22px;height:22px;border-radius:6px;border:2px solid #7C8696;background:#fff;flex:none;margin-top:0;display:grid;place-items:center;transition:background .15s,border-color .15s}
+.cb:hover{border-color:var(--accent);background:var(--accent-soft)}
+.cb.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.txt{flex:1;min-width:0;overflow-wrap:anywhere;cursor:default}
+.done .txt{color:var(--muted);text-decoration:line-through;text-decoration-color:#B5BCC7}
+.tag{display:inline-block;font-size:11.5px;color:var(--muted);background:#E9ECF0;border-radius:4px;padding:1px 6px;margin-left:8px;vertical-align:1px}
+.acts{display:flex;gap:2px;opacity:0;transition:opacity .15s;margin-top:-4px}
+.ib{width:30px;height:30px;border-radius:7px;display:grid;place-items:center;color:var(--muted)}
+.ib:hover{background:#E3E7EC;color:var(--ink)}
+.ib.del:hover{color:var(--warn)}
+.edit{flex:1;border:1px solid var(--accent);border-radius:6px;padding:3px 8px;margin:-4px 0;box-shadow:0 0 0 3px var(--accent-soft);background:#fff;min-width:0}
+.empty{color:var(--muted);font-size:14px;padding:26px 0}
+
+/* page headers */
+.ph{margin-bottom:26px}
+.ph h1{font-family:var(--serif);font-weight:400;font-size:44px;line-height:1;margin:0;letter-spacing:-.02em}
+.ph p{margin:10px 0 0;color:var(--muted);font-size:14px}
+
+/* history */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 24px}
+.hm-wrap{overflow-x:auto;padding:5px;margin:-5px}
+.hm{display:grid;grid-template-columns:30px repeat(26,minmax(14px,1fr));gap:4px;min-width:560px}
+.hm .ml{font-size:11.5px;color:var(--muted);height:16px;white-space:nowrap;overflow:visible}
+.hm .dl{font-size:11px;color:var(--muted);display:flex;align-items:center}
+.cell{aspect-ratio:1;border-radius:3px;background:var(--h0);display:block;width:100%}
+.cell.l1{background:var(--h1)}.cell.l2{background:var(--h2)}.cell.l3{background:var(--h3)}.cell.l4{background:var(--h4)}
+.cell.fut{background:transparent}
+button.cell:hover{filter:brightness(.9)}
+.cell.tdy{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.cell.sel{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+.cell:focus-visible{border-radius:3px;outline-offset:1px}
+.legend{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);margin-top:14px;justify-content:flex-end}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.hgrid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px;align-items:start}
+.srch{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:0 6px 0 12px;background:var(--bg);color:var(--muted)}
+.srch:focus-within{border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px var(--accent-soft)}
+.srch input{flex:1;border:0;outline:0;background:transparent;font-size:14px;padding:10px 0;color:var(--ink);min-width:0}
+.res{margin-top:10px;max-height:440px;overflow:auto}
+.res button{display:block;width:100%;text-align:left;padding:9px 8px;border-radius:8px;font-size:14px}
+.res button:hover{background:var(--bg)}
+.res small{display:block;color:var(--muted);font-size:12px}
+.dh{font-family:var(--serif);font-size:24px;line-height:1.2}
+.ds{font-size:13px;color:var(--muted);margin-top:4px}
+.ditems{margin-top:10px}
+.ditems .item{padding:9px 0}
+.mini{width:17px;height:17px;border-radius:5px;border:2px solid #7C8696;background:#fff;flex:none;margin-top:3px;display:grid;place-items:center}
+.mini.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* insights */
+.figs{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--ink);border-bottom:1px solid var(--line)}
+.fig{padding:20px 20px 18px 0}
+.fig+.fig{padding-left:20px;border-left:1px solid var(--line)}
+.fig b{font-family:var(--serif);font-weight:400;font-size:44px;line-height:1;display:block;letter-spacing:-.02em}
+.fig span{font-size:13px;color:var(--muted);display:block;margin-top:8px}
+.igrid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px;align-items:start}
+.ptitle{font-weight:700;font-size:14px;margin:0 0 4px}
+.psub{font-size:13px;color:var(--muted);margin:0 0 14px}
+.wrow{display:grid;grid-template-columns:40px 1fr 34px;align-items:center;gap:10px;font-size:13px;padding:5px 0}
+.wrow .t{height:8px;background:var(--line2);border-radius:4px;overflow:hidden}
+.wrow .t i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.wrow em{font-style:normal;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.slip{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:14px}
+.slip:last-child{border-bottom:0}
+.slip em{font-style:normal;color:var(--warn);font-size:12.5px;white-space:nowrap}
+.banner{background:#FBEDE8;color:var(--warn);border-radius:10px;padding:12px 16px;font-size:14px;margin-bottom:22px}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:14px;font-size:14px;box-shadow:0 8px 24px rgba(23,32,49,.22);z-index:50}
+.toast button{color:#AFC0FF;font-weight:700;padding:4px 8px;border-radius:6px}
+.toast button:hover{background:rgba(255,255,255,.1)}
+@media (max-width:1060px){.main{padding:32px 32px 70px}.today{grid-template-columns:130px 1fr;gap:30px}.bignum{font-size:96px}}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<script>
+(() => {
+"use strict";
+
+/* ---------- helpers ---------- */
+const pad = n => String(n).padStart(2, "0");
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseKey = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const monIdx = d => (d.getDay() + 6) % 7;
+const fmtLong = k => parseKey(k).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+const fmtShort = k => parseKey(k).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const EMPTY = () => ({ days: {}, dismissed: {} });
+
+const I = {
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+  list: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+  cal: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  chart: '<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  down: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  up: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  enter: '<path d="M9 10l-5 5 5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+};
+const ic = (p, s = 16, w = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+
+/* ---------- native bridge (falls back to browser storage) ---------- */
+const native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.daybook;
+async function api(action, value) {
+  if (native) return native.postMessage({ action, value: value == null ? "" : String(value) });
+  const LS = window.localStorage;
+  switch (action) {
+    case "load": return LS.getItem("daybook") || "";
+    case "save": LS.setItem("daybook", value); return "ok";
+    case "export": {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([value], { type: "application/json" }));
+      a.download = `daybook-${keyOf(new Date())}.json`; a.click();
+      return "saved";
+    }
+    case "import": throw new Error("Import only works inside the Mac app");
+    default: return "";
+  }
+}
+
+/* ---------- state ---------- */
+const S = {
+  data: EMPTY(), view: "today", today: keyOf(new Date()), entry: "",
+  editingId: null, editVal: "", sel: null, q: "",
+  confirmClear: false,
+  status: "", statusBad: false, loadFailed: false,
+};
+const app = document.getElementById("app");
+let rendering = false, saveChain = Promise.resolve(), toastTimer = null, undoFn = null, clearTimer = null;
+
+function setStatus(msg, bad) {
+  S.status = msg; S.statusBad = !!bad;
+  const el = document.getElementById("save-status");
+  if (el) { el.textContent = msg; el.classList.toggle("bad", !!bad); }
+}
+function persist() {
+  if (S.loadFailed) { setStatus("Saving is paused because your data file couldn't be read.", true); return; }
+  const snapshot = JSON.stringify(S.data);
+  setStatus("Saving…");
+  saveChain = saveChain
+    .then(() => api("save", snapshot))
+    .then(() => setStatus("All changes saved"))
+    .catch(e => setStatus(`Couldn't save: ${(e && e.message) || e}`, true));
+}
+function update(fn) { fn(S.data); persist(); render(); }
+
+function toast(msg, undo) {
+  undoFn = undo || null;
+  const el = document.getElementById("toast");
+  el.innerHTML = `<div class="toast" role="status">${esc(msg)}${undo ? '<button id="undo-btn">Undo</button>' : ""}</div>`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.innerHTML = ""; undoFn = null; }, 6000);
+}
+document.getElementById("toast").addEventListener("click", e => {
+  if (e.target.id === "undo-btn" && undoFn) { undoFn(); undoFn = null; document.getElementById("toast").innerHTML = ""; }
+});
+
+/* ---------- actions ---------- */
+function addTask() {
+  const v = S.entry.trim(); if (!v) return;
+  S.entry = "";
+  update(d => { (d.days[S.today] = d.days[S.today] || []).push({ id: uid(), text: v, done: false, createdAt: Date.now() }); });
+}
+function toggle(id) {
+  update(d => { const t = (d.days[S.today] || []).find(x => x.id === id); if (t) { t.done = !t.done; t.doneAt = t.done ? Date.now() : null; } });
+}
+function removeTask(id) {
+  const list = S.data.days[S.today] || [];
+  const idx = list.findIndex(t => t.id === id); if (idx < 0) return;
+  const item = list[idx], day = S.today;
+  update(d => { d.days[day] = d.days[day].filter(t => t.id !== id); });
+  toast("Task deleted", () => update(d => { const l = d.days[day] = d.days[day] || []; l.splice(Math.min(idx, l.length), 0, item); }));
+}
+function startEdit(id) {
+  const t = (S.data.days[S.today] || []).find(x => x.id === id); if (!t) return;
+  S.editingId = id; S.editVal = t.text; render();
+  const el = document.getElementById("edit-input");
+  if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+}
+function commitEdit() {
+  if (!S.editingId) return;
+  const id = S.editingId, v = S.editVal.trim();
+  S.editingId = null;
+  const t = (S.data.days[S.today] || []).find(x => x.id === id);
+  if (t && v && v !== t.text) update(() => { t.text = v; }); else render();
+}
+function cancelEdit() { S.editingId = null; render(); }
+
+function carryInfo() {
+  const days = S.data.days;
+  const prev = Object.keys(days).filter(k => k < S.today && (days[k] || []).length).sort().reverse()[0];
+  if (!prev || S.data.dismissed[S.today] === prev) return null;
+  const open = days[prev].filter(t => !t.done && !t.carriedTo);
+  return open.length ? { from: prev, items: open } : null;
+}
+function carry(ids) {
+  const c = carryInfo(); if (!c) return;
+  const pick = c.items.filter(t => !ids || ids.includes(t.id));
+  update(d => {
+    const today = d.days[S.today] = d.days[S.today] || [];
+    pick.forEach(t => {
+      t.carriedTo = S.today;
+      today.push({ id: uid(), text: t.text, done: false, createdAt: Date.now(), carriedFrom: c.from, carryCount: (t.carryCount || 0) + 1 });
+    });
+  });
+}
+
+/* ---------- stats ---------- */
+function stats() {
+  const days = S.data.days, today = parseKey(S.today);
+  const win = n => {
+    let tot = 0, dn = 0, logged = 0;
+    for (let i = 0; i < n; i++) {
+      const l = days[keyOf(addDays(today, -i))] || [];
+      if (l.length) logged++;
+      tot += l.length; dn += l.filter(t => t.done).length;
+    }
+    return { rate: tot ? Math.round(dn / tot * 100) : null, done: dn, logged };
+  };
+  const doneOn = k => (days[k] || []).some(t => t.done);
+  let streak = 0, cur = doneOn(S.today) ? today : addDays(today, -1);
+  while (doneOn(keyOf(cur))) { streak++; cur = addDays(cur, -1); }
+  const wk = WEEKDAYS.map(() => ({ done: 0, n: 0 }));
+  Object.keys(days).forEach(k => {
+    const l = days[k]; if (!l.length) return;
+    const i = monIdx(parseKey(k)); wk[i].n++; wk[i].done += l.filter(t => t.done).length;
+  });
+  const slipping = [];
+  Object.keys(days).forEach(k => days[k].forEach(t => {
+    if (t.carryCount > 0 && !t.carriedTo && !t.done) slipping.push({ text: t.text, n: t.carryCount });
+  }));
+  slipping.sort((a, b) => b.n - a.n);
+  return {
+    w7: win(7), w30: win(30), streak,
+    weekday: wk.map((w, i) => ({ name: WEEKDAYS[i].slice(0, 3), avg: w.n ? w.done / w.n : 0 })),
+    slipping: slipping.slice(0, 6),
+  };
+}
+
+/* ---------- views ---------- */
+function vSidebar(st) {
+  const nav = [["today", "Today", I.list, "⌘1"], ["history", "History", I.cal, "⌘2"], ["insights", "Insights", I.chart, "⌘3"]];
+  return `<aside class="side">
+    <div class="mark">Daybook<small>A running log of your days</small></div>
+    <nav class="nav" aria-label="Views">${nav.map(([id, l, p, k]) =>
+      `<button data-act="nav" data-view="${id}" id="nav-${id}" ${S.view === id ? 'aria-current="page"' : ""}>${ic(p, 17)}<span>${l}</span><kbd>${k}</kbd></button>`).join("")}</nav>
+    <div class="streak"><b>${st.streak}</b><span>${st.streak === 1 ? "day" : "days"} in a row with something done</span></div>
+    <div class="foot">
+      <button data-act="export">${ic(I.down, 15)}Export data</button>
+      <button data-act="import">${ic(I.up, 15)}Import data</button>
+      <button data-act="reveal">${ic(I.folder, 15)}Show data in Finder</button>
+      <button data-act="clear" class="danger">${ic(I.trash, 15)}${S.confirmClear ? "Click again to erase everything" : "Clear all data"}</button>
+      <div class="status ${S.statusBad ? "bad" : ""}" id="save-status" role="status">${esc(S.status)}</div>
+    </div>
+  </aside>`;
+}
+
+function vItem(t) {
+  if (S.editingId === t.id) {
+    return `<div class="item"><span class="cb" aria-hidden="true"></span><input class="edit" id="edit-input" value="${esc(S.editVal)}" aria-label="Edit task"></div>`;
+  }
+  const tag = t.carryCount > 0 ? `<span class="tag">carried ${t.carryCount > 1 ? t.carryCount + "×" : "over"}</span>` : "";
+  return `<div class="item ${t.done ? "done" : ""}">
+    <button class="cb ${t.done ? "on" : ""}" id="cb-${t.id}" data-act="toggle" data-id="${t.id}" aria-label="${t.done ? "Mark as not done" : "Mark as done"}">${t.done ? ic(I.check, 13, 3) : ""}</button>
+    <div class="txt" data-dbl="${t.id}" title="Double-click to edit">${esc(t.text)}${tag}</div>
+    <div class="acts">
+      <button class="ib" data-act="edit" data-id="${t.id}" aria-label="Edit task">${ic(I.pencil, 15)}</button>
+      <button class="ib del" data-act="del" data-id="${t.id}" aria-label="Delete task">${ic(I.trash, 15)}</button>
+    </div>
+  </div>`;
+}
+
+function vToday() {
+  const d = parseKey(S.today), items = S.data.days[S.today] || [];
+  const open = items.filter(t => !t.done), done = items.filter(t => t.done);
+  const pct = items.length ? Math.round(done.length / items.length * 100) : 0;
+  const c = carryInfo();
+  return `<div class="today">
+    <div class="datecol">
+      <div class="bignum">${d.getDate()}</div>
+      <div class="wd">${d.toLocaleDateString(undefined, { weekday: "long" })}</div>
+      <div class="my">${d.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</div>
+      <div class="prog">${items.length ? `${done.length} of ${items.length} done` : "Nothing logged yet"}<div class="bar"><i style="width:${pct}%"></i></div></div>
+    </div>
+    <div>
+      <div class="entry">
+        <input id="entry" value="${esc(S.entry)}" placeholder="What needs doing today?" aria-label="Add a task" autocomplete="off" spellcheck="true">
+        <button class="kbd" data-act="add" aria-label="Add task">${ic(I.enter, 14)}Add</button>
+      </div>
+      ${c ? `<div class="carry">
+        <div class="carry-h"><span>${c.items.length} unfinished from ${fmtShort(c.from)}</span>
+          <div><button class="lnk" data-act="carryall">Bring all to today</button><button class="lnk mute" data-act="dismiss">Dismiss</button></div></div>
+        <div class="chips">${c.items.map(t => `<button class="chip" data-act="carry" data-id="${t.id}" title="Bring to today">${esc(t.text)}</button>`).join("")}</div>
+      </div>` : ""}
+      <div class="list">
+        ${!items.length ? `<div class="empty">Type a task above and press Return. Everything you add is saved to your history automatically.</div>` : ""}
+        ${open.map(vItem).join("")}
+        ${done.length ? `<div class="sec"><span>Done</span><span>${done.length}</span></div>${done.map(vItem).join("")}` : ""}
+      </div>
+    </div>
+  </div>`;
+}
+
+function level(l) {
+  if (!l || !l.length) return 0;
+  const r = l.filter(t => t.done).length / l.length;
+  return r === 1 ? 4 : r >= .67 ? 3 : r >= .34 ? 2 : 1;
+}
+
+function vHistory() {
+  const days = S.data.days, sel = S.sel || S.today, today = parseKey(S.today);
+  const start = addDays(today, -monIdx(today) - 7 * 25);
+  const cols = Array.from({ length: 26 }, (_, w) => Array.from({ length: 7 }, (_, i) => addDays(start, w * 7 + i)));
+  let grid = "<div></div>";
+  let lastMonth = -1;
+  cols.forEach(col => {
+    const m = col[0].getMonth();
+    const label = (m !== lastMonth) ? col[0].toLocaleDateString(undefined, { month: "short" }) : "";
+    lastMonth = m;
+    grid += `<div class="ml">${label}</div>`;
+  });
+  for (let r = 0; r < 7; r++) {
+    grid += `<div class="dl">${r % 2 === 0 ? WEEKDAYS[r].slice(0, 3) : ""}</div>`;
+    cols.forEach(col => {
+      const k = keyOf(col[r]);
+      if (k > S.today) { grid += `<div class="cell fut"></div>`; return; }
+      const l = days[k];
+      const label = `${fmtShort(k)}: ${l && l.length ? `${l.filter(t => t.done).length} of ${l.length} done` : "nothing logged"}`;
+      grid += `<button class="cell l${level(l)} ${k === sel ? "sel" : ""} ${k === S.today ? "tdy" : ""}" data-act="sel" data-day="${k}" title="${esc(label)}" aria-label="${esc(label)}"></button>`;
+    });
+  }
+  const selItems = days[sel] || [];
+  const logged = Object.keys(days).filter(k => days[k].length).length;
+  const q = S.q.trim().toLowerCase();
+  const results = [];
+  if (q) Object.keys(days).sort().reverse().forEach(k => days[k].forEach(t => { if (t.text.toLowerCase().includes(q)) results.push({ k, t }); }));
+
+  return `<div class="ph"><h1>History</h1><p>${logged ? `${logged} ${logged === 1 ? "day" : "days"} logged. Select a day to see what you planned and finished.` : "Your days will show up here once you start logging."}</p></div>
+  <div class="panel">
+    <div class="hm-wrap" id="hm-wrap"><div class="hm" role="group" aria-label="Completion by day, last 26 weeks">${grid}</div></div>
+    <div class="legend">Less ${["h0", "h1", "h2", "h3", "h4"].map(c => `<i style="background:var(--${c})"></i>`).join("")} All done</div>
+  </div>
+  <div class="hgrid">
+    <div class="panel">
+      <div class="dh">${fmtLong(sel)}</div>
+      <div class="ds">${selItems.length ? `${selItems.filter(t => t.done).length} of ${selItems.length} done` : "Nothing logged this day"}</div>
+      <div class="ditems">${selItems.map(t => `<div class="item ${t.done ? "done" : ""}">
+        <span class="mini ${t.done ? "on" : ""}" aria-hidden="true">${t.done ? ic(I.check, 11, 3) : ""}</span>
+        <div class="txt">${esc(t.text)}${!t.done && t.carriedTo ? `<span class="tag">moved to ${fmtShort(t.carriedTo)}</span>` : ""}</div></div>`).join("")}</div>
+    </div>
+    <div class="panel">
+      <label class="srch">${ic(I.search, 16)}<input id="search" value="${esc(S.q)}" placeholder="Search every task you've logged" aria-label="Search tasks" autocomplete="off">
+        ${S.q ? `<button class="ib" data-act="clearq" aria-label="Clear search">${ic(I.x, 14)}</button>` : ""}</label>
+      <div class="res">
+        ${!q ? `<div class="empty" style="padding-bottom:0">Find when you last did something, like a follow-up or a recurring review.</div>` : ""}
+        ${q && !results.length ? `<div class="empty">No tasks match “${esc(S.q)}”.</div>` : ""}
+        ${results.slice(0, 80).map(({ k, t }) => `<button data-act="sel" data-day="${k}">${esc(t.text)}<small>${fmtShort(k)}, ${t.done ? "done" : "not done"}</small></button>`).join("")}
+      </div>
+    </div>
+  </div>`;
+}
+
+function vInsights(st) {
+  const max = Math.max(1, ...st.weekday.map(w => w.avg));
+  const rate = w => w.rate === null ? "–" : `${w.rate}%`;
+  return `<div class="ph"><h1>Insights</h1><p>How your days have actually gone, based on what you've logged.</p></div>
+  <div class="figs">
+    <div class="fig"><b>${rate(st.w7)}</b><span>Completed, last 7 days</span></div>
+    <div class="fig"><b>${rate(st.w30)}</b><span>Completed, last 30 days</span></div>
+    <div class="fig"><b>${st.w30.done}</b><span>Tasks finished in 30 days</span></div>
+    <div class="fig"><b>${st.w30.logged}</b><span>Days logged out of 30</span></div>
+  </div>
+  <div class="igrid">
+    <div class="panel"><p class="ptitle">Tasks finished by weekday</p><p class="psub">Average per logged day</p>
+      ${st.weekday.map(w => `<div class="wrow"><span>${w.name}</span><div class="t"><i style="width:${w.avg / max * 100}%"></i></div><em>${w.avg ? w.avg.toFixed(1) : "–"}</em></div>`).join("")}
+    </div>
+    <div class="panel"><p class="ptitle">Keeps slipping</p><p class="psub">Open tasks you've carried forward</p>
+      ${st.slipping.length ? st.slipping.map(s => `<div class="slip"><span>${esc(s.text)}</span><em>carried ${s.n}×</em></div>`).join("")
+        : `<div class="empty" style="padding:6px 0">Nothing is being carried forward right now.</div>`}
+    </div>
+  </div>
+`;
+}
+
+/* ---------- render ---------- */
+function render() {
+  const a = document.activeElement;
+  const fid = a && a.id;
+  let ss = null, se = null;
+  try { ss = a.selectionStart; se = a.selectionEnd; } catch (e) {}
+  const main0 = document.getElementById("main");
+  const scroll = main0 ? main0.scrollTop : 0;
+  const hm0 = document.getElementById("hm-wrap");
+  const hmScroll = hm0 ? hm0.scrollLeft : null;
+
+  const st = stats();
+  const body = S.view === "today" ? vToday() : S.view === "history" ? vHistory() : vInsights(st);
+  rendering = true;
+  app.innerHTML = `<div class="db">${vSidebar(st)}<main class="main" id="main"><div class="wrap">
+    ${S.loadFailed ? `<div class="banner">Your data file couldn't be read, so saving is paused to protect it. Use “Show data in Finder”; daily copies are in the Backups folder.</div>` : ""}
+    ${body}</div></main></div>`;
+  rendering = false;
+
+  const main = document.getElementById("main");
+  if (main) main.scrollTop = scroll;
+  const hm = document.getElementById("hm-wrap");
+  if (hm) hm.scrollLeft = hmScroll == null ? hm.scrollWidth : hmScroll;
+  if (fid) {
+    const el = document.getElementById(fid);
+    if (el) {
+      el.focus({ preventScroll: true });
+      if (ss != null && el.setSelectionRange) { try { el.setSelectionRange(ss, se); } catch (e) {} }
+    }
+  }
+}
+
+function go(view) {
+  S.view = view; S.editingId = null; render();
+  document.getElementById("main").scrollTop = 0;
+  if (view === "today") { const el = document.getElementById("entry"); if (el) el.focus(); }
+}
+
+/* ---------- data management ---------- */
+async function doExport() {
+  try { const r = await api("export", JSON.stringify(S.data, null, 2)); if (r === "saved") toast("Data exported"); }
+  catch (e) { toast(`Export failed: ${(e && e.message) || e}`); }
+}
+async function doImport() {
+  try {
+    const raw = await api("import"); if (!raw) return;
+    const inc = JSON.parse(raw);
+    if (!inc || typeof inc.days !== "object") throw new Error("that file isn't a Daybook export");
+    let n = 0;
+    update(d => {
+      Object.keys(inc.days).forEach(k => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !Array.isArray(inc.days[k])) return;
+        const cur = d.days[k] || [];
+        const ids = new Set(cur.map(t => t.id));
+        const add = inc.days[k].filter(t => t && t.id && typeof t.text === "string" && !ids.has(t.id));
+        if (add.length) { d.days[k] = cur.concat(add); n++; }
+      });
+    });
+    toast(n ? `Imported tasks from ${n} ${n === 1 ? "day" : "days"}` : "Nothing new to import");
+  } catch (e) { toast(`Import failed: ${(e && e.message) || e}`); }
+}
+function doClear() {
+  if (!S.confirmClear) {
+    S.confirmClear = true; render();
+    clearTimeout(clearTimer);
+    clearTimer = setTimeout(() => { S.confirmClear = false; render(); }, 4000);
+    return;
+  }
+  clearTimeout(clearTimer);
+  S.confirmClear = false; S.sel = null;
+  update(d => { d.days = {}; d.dismissed = {}; });
+  toast("All data cleared. Daily backups remain in the Backups folder.");
+}
+
+/* ---------- events ---------- */
+app.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const id = b.dataset.id;
+  switch (b.dataset.act) {
+    case "nav": go(b.dataset.view); break;
+    case "add": addTask(); document.getElementById("entry").focus(); break;
+    case "toggle": toggle(id); break;
+    case "edit": startEdit(id); break;
+    case "del": removeTask(id); break;
+    case "carry": carry([id]); break;
+    case "carryall": carry(null); break;
+    case "dismiss": { const c = carryInfo(); if (c) update(d => { d.dismissed[S.today] = c.from; }); break; }
+    case "sel": S.sel = b.dataset.day; render(); break;
+    case "clearq": S.q = ""; render(); document.getElementById("search").focus(); break;
+    case "export": doExport(); break;
+    case "import": doImport(); break;
+    case "reveal": api("reveal").catch(() => {}); break;
+    case "clear": doClear(); break;
+  }
+});
+app.addEventListener("dblclick", e => { const t = e.target.closest("[data-dbl]"); if (t) startEdit(t.dataset.dbl); });
+app.addEventListener("input", e => {
+  const el = e.target;
+  if (el.id === "entry") S.entry = el.value;
+  else if (el.id === "edit-input") S.editVal = el.value;
+  else if (el.id === "search") { S.q = el.value; if (!e.isComposing) render(); }
+});
+app.addEventListener("compositionend", e => { if (e.target.id === "search") { S.q = e.target.value; render(); } });
+app.addEventListener("keydown", e => {
+  if (e.isComposing || e.keyCode === 229) return;
+  const id = e.target.id;
+  if (id === "entry" && e.key === "Enter") { e.preventDefault(); addTask(); }
+  else if (id === "edit-input" && e.key === "Enter") { e.preventDefault(); commitEdit(); }
+  else if (id === "edit-input" && e.key === "Escape") { e.preventDefault(); cancelEdit(); }
+});
+app.addEventListener("focusout", e => { if (!rendering && e.target.id === "edit-input") commitEdit(); });
+document.addEventListener("keydown", e => {
+  if (!e.metaKey || e.shiftKey || e.altKey) return;
+  const map = { "1": "today", "2": "history", "3": "insights" };
+  if (map[e.key]) { e.preventDefault(); go(map[e.key]); }
+});
+
+// roll over to a new day at midnight
+setInterval(() => {
+  const k = keyOf(new Date());
+  if (k !== S.today && !S.editingId) { S.today = k; S.sel = null; render(); }
+}, 30000);
+
+/* ---------- boot ---------- */
+(async function init() {
+  try {
+    const raw = await api("load");
+    if (raw) {
+      const p = JSON.parse(raw);
+      S.data = { ...EMPTY(), ...p, days: p.days || {}, dismissed: p.dismissed || {} };
+    }
+    S.status = "All changes saved";
+  } catch (e) {
+    S.loadFailed = true;
+    S.status = "Saving paused"; S.statusBad = true;
+  }
+  render();
+  const el = document.getElementById("entry"); if (el) el.focus();
+})();
+})();
+</script>
+</body>
+</html>
