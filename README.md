@@ -42,7 +42,7 @@ Everything stays on your Mac. No account, no sync service, no network calls.
 Requires macOS 11 or later and Apple's command-line developer tools.
 
 ```bash
-git clone https://github.com/<your-username>/daybook.git
+git clone https://github.com/vatsalyatandon/daybook.git
 cd daybook
 bash build.sh
 ```
